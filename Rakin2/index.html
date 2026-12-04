@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Rakin · Entrena lógica y matemáticas con misiones, cooldowns, estudio, secciones por edad y nivel máx. 75.">
+  <title>Rakin · Entrena tu lógica jugando</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="ambient-layer" aria-hidden="true">
+    <div class="ambient-scene"></div>
+    <span class="ambient-orb ambient-orb--one"></span>
+    <span class="ambient-orb ambient-orb--two"></span>
+    <span class="ambient-grid"></span>
+  </div>
+
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-left">
+        <button id="drawer-toggle-btn" type="button" class="drawer-btn" aria-expanded="false" aria-controls="nav-drawer" aria-label="Abrir menú">
+          <span></span><span></span><span></span>
+        </button>
+
+        <div class="brand" id="brand-home" role="button" tabindex="0" aria-label="Ir al inicio">
+          <svg class="rakin-logo" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
+            <defs>
+              <linearGradient id="rakinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--accent)" />
+                <stop offset="100%" stop-color="var(--blue)" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="44" height="44" rx="13" fill="url(#rakinGrad)" />
+            <path
+              d="M15 35V13h11.5c4.6 0 7.7 2.7 7.7 6.8 0 3.3-2 5.7-5.1 6.5l5.7 8.7h-6.4l-4.9-7.9h-4.3V35H15zm6-12.5h5c1.8 0 2.9-1 2.9-2.5s-1.1-2.5-2.9-2.5h-5v5z"
+              fill="#ffffff"
+            />
+            <circle cx="34" cy="14" r="3" fill="#ffffff" />
+          </svg>
+          <div>
+            <span class="brand__name">Rakin</span>
+            <p class="site-header__tagline">Aprende jugando</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-bar" aria-label="Progreso del jugador">
+        <div class="hud-level" title="Nivel (máx. 75) y experiencia">
+          <div class="hud-level__top">
+            <span id="hud-league-badge" class="league-pill">👑 Diamante</span>
+            <span id="hud-level-text" class="hud-level__label">Nivel 1/75</span>
+            <span id="hud-xp-text" class="hud-level__xp">0 / 100 XP</span>
+          </div>
+          <div class="hud-level__track">
+            <span id="hud-xp-fill" class="hud-level__fill" style="width: 0%"></span>
+          </div>
+        </div>
+
+        <button id="open-daily-btn" type="button" class="hud-chip" title="Misiones diarias y reto semanal">
+          <span class="game-icon" aria-hidden="true">⚡</span>
+          <span class="hud-chip__tag">Misiones</span>
+          <strong id="hud-daily-count">0/3</strong>
+        </button>
+
+        <button id="open-shop-btn" type="button" class="hud-chip hud-chip--coins" title="Abrir tienda de recompensas">
+          <span class="game-icon" aria-hidden="true">🪙</span>
+          <strong id="hud-coins">0</strong>
+          <span class="hud-chip__tag">Tienda</span>
+        </button>
+
+        <button id="open-rank-btn" type="button" class="hud-chip" title="Ver rankings Nacional y Mundial">
+          <span class="game-icon" aria-hidden="true">🏆</span>
+          <span class="hud-chip__tag">Ranking</span>
+        </button>
+      </div>
+
+      <div class="header-controls" role="group" aria-label="Tema y cuenta">
+        <div class="custom-select" data-select="theme">
+          <button type="button" class="custom-select__trigger" aria-haspopup="listbox" aria-expanded="false">
+            <span class="custom-select__value" id="theme-trigger-label">Predeterminado</span>
+            <span class="custom-select__arrow" aria-hidden="true">▾</span>
+          </button>
+          <ul class="custom-select__menu" role="listbox" id="theme-menu">
+            <li role="option" data-value="system" aria-selected="true">🌓 Predeterminado</li>
+            <li role="option" data-value="light" aria-selected="false">☀️ Claro</li>
+            <li role="option" data-value="dark" aria-selected="false">🌙 Oscuro</li>
+          </ul>
+        </div>
+
+        <button id="account-btn" type="button" class="account-pill">
+          <span id="account-avatar-wrap" class="account-avatar-slot">👑</span>
+          <span id="account-name" class="account-pill__name">Invitado</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MENÚ LATERAL IZQUIERDO -->
+    <div id="nav-drawer-backdrop" class="drawer-backdrop" aria-hidden="true"></div>
+    <nav id="nav-drawer" class="nav-drawer" aria-label="Menú principal" aria-hidden="true">
+      <div class="nav-drawer__head">
+        <span class="eyebrow">👑 Menú Rakin</span>
+        <button id="drawer-close-btn" type="button" class="icon-close" aria-label="Cerrar menú">✕</button>
+      </div>
+      <div id="drawer-user-box" class="drawer-user-box">
+        <div class="drawer-user-box__top">
+          <span id="drawer-user-crown" class="drawer-crown">👑</span>
+          <strong id="drawer-user-name">Invitado</strong>
+        </div>
+        <span id="drawer-user-region">🏔️ Chile</span>
+      </div>
+      <ul class="nav-drawer__list">
+        <li><button type="button" class="nav-drawer__item" data-nav="welcome"><span>🎯</span> Configurar Reto</button></li>
+        <li><button type="button" class="nav-drawer__item" data-nav="study"><span>📚</span> Sección de Estudios</button></li>
+        <li><button type="button" class="nav-drawer__item" data-nav="sections-panel"><span>🗂️</span> Panel de Secciones y Edades</button></li>
+        <li><button type="button" class="nav-drawer__item" data-nav="daily"><span>⏳</span> Misiones y Reto Semanal</button></li>
+        <li><button type="button" class="nav-drawer__item" data-modal-trigger="modal-shop"><span>🪙</span> Tienda de Recompensas</button></li>
+        <li><button type="button" class="nav-drawer__item" data-modal-trigger="modal-rankings"><span>🏆</span> Ranking Nacional / Mundial</button></li>
+        <li><button type="button" class="nav-drawer__item" data-modal-trigger="modal-auth"><span>⚙️</span> Perfil, Foto y Contraseña</button></li>
+      </ul>
+    </nav>
+
+    <main id="contenido" class="app-main">
+      <!-- PANTALLA 1 · BIENVENIDA -->
+      <section id="screen-welcome" class="screen screen--welcome" aria-labelledby="welcome-title">
+        <div class="card welcome-card">
+          <div class="welcome-card__head">
+            <span class="eyebrow">👑 Juego &amp; Aprendizaje · 5 por Sección y Dificultad</span>
+            <button id="welcome-auth-cta" type="button" class="link-btn">
+              Guardar progreso (Crear cuenta)
+            </button>
+          </div>
+
+          <h1 id="welcome-title">Piensa, aprende y sube de nivel.</h1>
+          <p class="welcome__lead">
+            Sube hasta el <strong>Nivel 75</strong> con dificultad creciente, pon a prueba el modo <strong>Maestro</strong>
+            con preguntas avanzadas y resuelve retos de <strong>5 preguntas</strong> por sección y dificultad con rotación aleatoria.
+          </p>
+
+          <div class="learn-tip-banner" role="region" aria-label="Consejo de aprendizaje">
+            <div class="learn-tip-banner__top">
+              <span class="learn-tip-banner__tag">💡 Tip de estrategia</span>
+              <button id="next-tip-btn" type="button" class="mini-action-btn">Otro consejo ↻</button>
+            </div>
+            <p id="daily-learn-tip" class="learn-tip-banner__text">
+              Para multiplicar por 25 mentalmente, divide entre 4 y agrega dos ceros (ej. 36 × 25 = 9 × 100 = 900).
+            </p>
+          </div>
+
+          <form id="start-form" class="start-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label>Sección temática</label>
+                <div class="custom-select custom-select--full" data-select="section">
+                  <button type="button" class="custom-select__trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="custom-select__value" id="section-trigger-label">🌐 Todas las secciones</span>
+                    <span class="custom-select__arrow" aria-hidden="true">▾</span>
+                  </button>
+                  <ul class="custom-select__menu" role="listbox" id="section-menu">
+                    <li role="option" data-value="todas" aria-selected="true">🌐 Todas las secciones</li>
+                    <li role="option" data-value="aritmetica" aria-selected="false">🔢 Aritmética</li>
+                    <li role="option" data-value="algebra" aria-selected="false">📐 Álgebra</li>
+                    <li role="option" data-value="geometria" aria-selected="false">📏 Geometría</li>
+                    <li role="option" data-value="trigonometria" aria-selected="false">🔺 Trigonometría</li>
+                    <li role="option" data-value="calculo" aria-selected="false">∫ Cálculo</li>
+                    <li role="option" data-value="estadistica" aria-selected="false">📊 Estadística</li>
+                    <li role="option" data-value="probabilidad" aria-selected="false">🎲 Probabilidad</li>
+                    <li role="option" data-value="logica-acertijos" aria-selected="false">🧩 Lógica y acertijos matemáticos</li>
+                    <li role="option" data-value="calculo-mental" aria-selected="false">⚡ Cálculo mental</li>
+                    <li role="option" data-value="historia-matematicas" aria-selected="false">🏛️ Historia de las matemáticas</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Dificultad</label>
+                <div class="custom-select custom-select--full" data-select="difficulty">
+                  <button type="button" class="custom-select__trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="custom-select__value" id="difficulty-trigger-label">⚔️ Todas las dificultades</span>
+                    <span class="custom-select__arrow" aria-hidden="true">▾</span>
+                  </button>
+                  <ul class="custom-select__menu" role="listbox" id="difficulty-menu">
+                    <li role="option" data-value="todas" aria-selected="true">⚔️ Todas las dificultades</li>
+                    <li role="option" data-value="facil" aria-selected="false">🟢 Fácil (20 XP · 10 🪙)</li>
+                    <li role="option" data-value="media" aria-selected="false">🟡 Media (35 XP · 15 🪙)</li>
+                    <li role="option" data-value="dificil" aria-selected="false">🔴 Difícil (55 XP · 25 🪙)</li>
+                    <li role="option" data-value="maestro" aria-selected="false">🟣 Maestro · Avanzado (75 XP · 40 🪙)</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" id="guest-name-wrapper">
+              <label for="student-name">¿Cómo te llamas?</label>
+              <input
+                id="student-name"
+                name="studentName"
+                type="text"
+                autocomplete="name"
+                placeholder="Escribe tu nombre"
+                maxlength="32"
+              >
+              <p id="name-error" class="field__error" role="alert" hidden></p>
+            </div>
+
+            <div class="welcome-cta-row">
+              <button type="submit" class="btn btn--primary btn--large">
+                <span>⚔️ Iniciar Reto</span> <span aria-hidden="true">→</span>
+              </button>
+              <button id="open-sections-from-welcome" type="button" class="btn btn--secondary btn--large">
+                <span>🗂️ Secciones y Edades</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <p class="welcome__note">
+          ⌨️ Atajo de teclado: pulsa 1–4 para responder · 📚 Abre el menú izquierdo para Estudiar o ver Secciones por Edad.
+        </p>
+      </section>
+
+      <!-- PANTALLA 2 · QUIZ INTERACTIVO -->
+      <section id="screen-quiz" class="screen screen--quiz" aria-labelledby="question-title" hidden>
+        <div class="problem-switcher" role="navigation" aria-label="Cambiar de problema">
+          <button id="prev-problem-btn" type="button" class="btn btn--ghost btn--compact">
+            ← <span>Anterior</span>
+          </button>
+
+          <div class="custom-select problem-switcher__select" data-select="problem">
+            <button type="button" class="custom-select__trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="custom-select__value" id="problem-trigger-label">Problema 1 / 5</span>
+              <span class="custom-select__arrow" aria-hidden="true">▾</span>
+            </button>
+            <ul class="custom-select__menu" role="listbox" id="problem-menu"></ul>
+          </div>
+
+          <button id="jump-next-problem-btn" type="button" class="btn btn--ghost btn--compact">
+            <span>Siguiente</span> →
+          </button>
+        </div>
+
+        <div class="quiz-topbar">
+          <div class="quiz-topbar__progress">
+            <div class="quiz-topbar__meta">
+              <span id="question-counter" class="question-counter">Pregunta 1 de 5</span>
+              <div class="quiz-topbar__badges">
+                <span id="section-badge" class="badge badge--section">Aritmética</span>
+                <span id="age-badge" class="badge badge--section">11–14 años</span>
+                <span id="difficulty-badge" class="badge badge--easy">Fácil · 20 XP</span>
+              </div>
+            </div>
+            <div
+              id="quiz-progress"
+              class="progress-track"
+              role="progressbar"
+              aria-labelledby="question-counter"
+              aria-valuemin="0"
+              aria-valuemax="5"
+              aria-valuenow="1"
+            >
+              <span id="quiz-progress-fill" class="progress-track__fill" style="width: 20%"></span>
+            </div>
+          </div>
+
+          <div class="scoreboard" role="group" aria-label="Marcador del reto">
+            <div class="score-pill score-pill--points">
+              <span class="score-pill__label">✨ XP Reto</span>
+              <strong id="score-value">0</strong>
+            </div>
+            <div class="score-pill score-pill--coins">
+              <span class="score-pill__label">🪙 Monedas</span>
+              <strong id="session-coins-value">0</strong>
+            </div>
+            <div class="score-pill score-pill--streak">
+              <span class="score-pill__label">🔥 Racha</span>
+              <strong id="streak-value">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card question-card">
+          <div class="question-card__header">
+            <h2 id="question-title" class="question-card__title" tabindex="-1"></h2>
+            <button id="hint-toggle-btn" type="button" class="mini-action-btn">
+              💡 Pista de estudio
+            </button>
+          </div>
+
+          <div id="study-hint-box" class="study-hint-box" hidden>
+            <strong>🧠 Cómo abordarlo:</strong> <span id="study-hint-text"></span>
+          </div>
+
+          <div id="options-container" class="options" role="group" aria-labelledby="question-title"></div>
+
+          <div id="feedback" class="feedback" role="status" aria-live="polite" hidden>
+            <p id="feedback-text" class="feedback__text"></p>
+          </div>
+
+          <div class="question-actions">
+            <p id="keyboard-hint" class="keyboard-hint">
+              ⌨️ Pulsa 1–4 para responder o usa la pista para aprender el truco.
+            </p>
+            <button id="next-btn" type="button" class="btn btn--primary" hidden>
+              <span id="next-label">Siguiente pregunta</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 3 · RESULTADOS -->
+      <section id="screen-results" class="screen screen--results" aria-labelledby="results-title" hidden>
+        <div class="card results-card">
+          <span class="eyebrow">👑 Victoria de Reto</span>
+          <h2 id="results-title" class="results__title" tabindex="-1">
+            <span>¡Buen trabajo,</span> <span id="result-name">estudiante</span>!
+          </h2>
+          <p id="result-message" class="results__message"></p>
+
+          <div class="reward-banner">
+            <div class="reward-banner__item">
+              <span class="reward-banner__label">✨ XP Ganados</span>
+              <strong id="final-score">+0 XP</strong>
+            </div>
+            <div class="reward-banner__divider" aria-hidden="true"></div>
+            <div class="reward-banner__item">
+              <span class="reward-banner__label">🪙 Monedas ganadas</span>
+              <strong id="final-coins">+0 🪙</strong>
+            </div>
+            <div class="reward-banner__divider" aria-hidden="true"></div>
+            <div class="reward-banner__item">
+              <span class="reward-banner__label">🎯 Precisión</span>
+              <strong id="final-percentage">0%</strong>
+            </div>
+          </div>
+
+          <div class="duolingo-card">
+            <div class="duolingo-card__head">
+              <div>
+                <span id="res-league" class="league-pill">Bronce</span>
+                <strong id="res-level" class="duolingo-card__level">Nivel 1 / 75</strong>
+              </div>
+              <span id="res-xp-progress" class="duolingo-card__xp">0 / 100 XP</span>
+            </div>
+            <div class="performance__track">
+              <span id="performance-fill" class="performance__fill" style="width: 0%"></span>
+            </div>
+          </div>
+
+          <dl class="stats-grid">
+            <div class="stat">
+              <dt>✅ Aciertos</dt>
+              <dd id="stat-correct">0 / 5</dd>
+            </div>
+            <div class="stat">
+              <dt>🔥 Mejor racha</dt>
+              <dd id="stat-streak">0</dd>
+            </div>
+            <div class="stat">
+              <dt>🔁 Intentos del reto</dt>
+              <dd id="stat-attempts">1</dd>
+            </div>
+            <div class="stat">
+              <dt>🪙 Billetera total</dt>
+              <dd id="stat-wallet">0 🪙</dd>
+            </div>
+          </dl>
+
+          <section class="awards-box" aria-labelledby="awards-title">
+            <h3 id="awards-title" class="section-subtitle">🏅 Logros del reto</h3>
+            <div id="awards-list" class="awards-grid"></div>
+          </section>
+
+          <section class="rankings-box" aria-labelledby="rankings-title">
+            <div class="rankings-box__head">
+              <h3 id="rankings-title" class="section-subtitle">🏆 Clasificación</h3>
+              <div class="rank-tabs" role="tablist">
+                <button type="button" class="rank-tab is-active" data-scope="national">Nacional</button>
+                <button type="button" class="rank-tab" data-scope="world">Mundial</button>
+              </div>
+            </div>
+            <ol id="ranking-list" class="ranking-list"></ol>
+          </section>
+
+          <div class="results__actions">
+            <button id="restart-btn" type="button" class="btn btn--primary btn--large">
+              ⚔️ Nuevo intento
+            </button>
+            <button id="results-shop-btn" type="button" class="btn btn--secondary">
+              🪙 Canjear recompensas
+            </button>
+            <button id="home-btn" type="button" class="btn btn--ghost">
+              🏠 Inicio
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 4 · MISIONES DIARIAS + RETO SEMANAL -->
+      <section id="screen-daily" class="screen screen--daily" aria-labelledby="daily-title" hidden>
+        <div class="card">
+          <div class="welcome-card__head">
+            <span class="eyebrow">⏳ Misiones &amp; Reto Semanal</span>
+            <button type="button" class="btn btn--ghost btn--compact" data-back-welcome>← Volver al inicio</button>
+          </div>
+          <h2 id="daily-title" class="results__title" style="text-align:left">Misiones Diarias</h2>
+          <p class="welcome__lead">
+            Reclama cada misión diaria y activa su cooldown de 24h hasta su próximo reinicio.
+          </p>
+          <div id="daily-missions-list" class="daily-list"></div>
+
+          <div id="weekly-challenge-box" class="weekly-box">
+            <div class="weekly-box__head">
+              <span class="weekly-badge">🔥 RETO SEMANAL · EXTREMO</span>
+              <span id="weekly-cooldown-badge" class="cooldown-pill">⏳ Disponible</span>
+              <span class="weekly-reward-tag">✨ +250 XP · 🪙 +120</span>
+            </div>
+            <h3 id="weekly-problem-title" class="weekly-box__title"></h3>
+            <p id="weekly-problem-statement" class="weekly-box__statement"></p>
+
+            <button id="weekly-hint-btn" type="button" class="mini-action-btn" style="margin-bottom:12px">
+              💡 Ver pista avanzada
+            </button>
+            <p id="weekly-hint-text" class="study-hint-box" hidden></p>
+
+            <div id="weekly-options" class="options"></div>
+            <div id="weekly-feedback" class="feedback" hidden>
+              <p id="weekly-feedback-text" class="feedback__text"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 5 · SECCIÓN DE ESTUDIOS -->
+      <section id="screen-study" class="screen screen--study" aria-labelledby="study-title" hidden>
+        <div class="card">
+          <div class="welcome-card__head">
+            <span class="eyebrow">📚 Aula &amp; Problemas Guiados</span>
+            <button type="button" class="btn btn--ghost btn--compact" data-back-welcome>← Volver al inicio</button>
+          </div>
+          <h2 id="study-title" class="results__title" style="text-align:left">Sección de Estudios</h2>
+          <p class="welcome__lead">
+            Estudia los métodos, fórmulas y resuelve problemas guiados paso a paso con solución explicada al instante.
+          </p>
+
+          <div id="study-modules-grid" class="study-grid"></div>
+
+          <h3 class="section-subtitle" style="margin-top:26px;font-size:1.1rem">📝 Problemas de Estudio Paso a Paso</h3>
+          <div id="study-problems-list" class="study-problems-list"></div>
+        </div>
+      </section>
+
+      <!-- PANTALLA 6 · PANEL DE SECCIONES POR TIPO Y EDAD -->
+      <section id="screen-sections-panel" class="screen screen--sections" aria-labelledby="sections-panel-title" hidden>
+        <div class="card">
+          <div class="welcome-card__head">
+            <span class="eyebrow">🗂️ Explorador de Retos</span>
+            <button type="button" class="btn btn--ghost btn--compact" data-back-welcome>← Volver al inicio</button>
+          </div>
+          <h2 id="sections-panel-title" class="results__title" style="text-align:left">Panel de Secciones y Edades</h2>
+          <p class="welcome__lead">
+            Filtra por rango de edad y entra a cualquiera de las 10 secciones (5 preguntas por dificultad en cada sección).
+          </p>
+
+          <div class="age-filter-bar" role="group" aria-label="Filtrar por rango de edad">
+            <button type="button" class="age-chip is-active" data-age-filter="todas">🌐 Todas las edades</button>
+            <button type="button" class="age-chip" data-age-filter="7-10">🧒 Infantil (7–10 años)</button>
+            <button type="button" class="age-chip" data-age-filter="11-14">🧑 Juvenil (11–14 años)</button>
+            <button type="button" class="age-chip" data-age-filter="15-17">🎓 Media / Pre-U (15–17 años)</button>
+            <button type="button" class="age-chip" data-age-filter="18+">🧠 Universitario / Avanzado (18+)</button>
+          </div>
+
+          <div id="sections-panel-grid" class="sections-panel-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>👑 Rakin · Aprende lógica y matemáticas jugando · Nivel Máx. 75</p>
+    </footer>
+  </div>
+
+  <!-- MODAL 1 · CUENTA, PERFIL, FOTO Y CONTRASEÑA -->
+  <div id="modal-auth" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-card__head">
+        <h2 id="auth-modal-title">👑 Cuenta, Perfil y Seguridad</h2>
+        <button type="button" class="icon-close" data-close-modal="modal-auth" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="auth-logged-out-view">
+        <div class="auth-tabs">
+          <button type="button" class="auth-tab is-active" data-auth-mode="register">Crear cuenta</button>
+          <button type="button" class="auth-tab" data-auth-mode="login">Iniciar sesión</button>
+        </div>
+
+        <form id="auth-form" class="start-form" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="auth-username">Usuario</label>
+              <input id="auth-username" type="text" maxlength="24" placeholder="Ej. MartinDev" required>
+            </div>
+
+            <div class="field" id="auth-country-field">
+              <label for="auth-country">País (ícono en ranking)</label>
+              <select id="auth-country" class="native-select">
+                <option value="Chile">🏔️ Chile</option>
+                <option value="Argentina">☀️ Argentina</option>
+                <option value="México">🌵 México</option>
+                <option value="Colombia">☕ Colombia</option>
+                <option value="Perú">🏛️ Perú</option>
+                <option value="España">🌞 España</option>
+                <option value="Estados Unidos">🦅 Estados Unidos</option>
+                <option value="Brasil">🌴 Brasil</option>
+                <option value="Uruguay">🌊 Uruguay</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="auth-password">Contraseña</label>
+            <input id="auth-password" type="password" maxlength="32" placeholder="••••••••" required>
+          </div>
+
+          <p id="auth-error" class="field__error" hidden></p>
+
+          <button type="submit" class="btn btn--primary btn--large" id="auth-submit-btn">
+            Crear cuenta
+          </button>
+        </form>
+
+        <div class="private-vip-box">
+          <p class="field__hint">👑 Cuenta privada VIP: <strong>MartinBueno</strong> / <code>Martin2026!</code></p>
+          <button id="vip-login-btn" type="button" class="btn btn--secondary btn--compact">
+            👑 Entrar a mi cuenta VIP
+          </button>
+        </div>
+      </div>
+
+      <div id="auth-logged-in-view" hidden>
+        <div class="profile-summary">
+          <div id="profile-big-avatar-slot" class="profile-photo-box">👑</div>
+          <div>
+            <h3 id="profile-username">Usuario</h3>
+            <p id="profile-meta" class="field__hint">🏔️ Chile · Nivel 1 / 75 · 0 XP</p>
+          </div>
+        </div>
+
+        <form id="profile-customize-form" class="start-form" style="margin-top:16px" novalidate>
+          <h3 class="section-subtitle">🎨 Personalizar perfil y foto</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="edit-profile-name">Nombre visible</label>
+              <input id="edit-profile-name" type="text" maxlength="24">
+            </div>
+            <div class="field">
+              <label for="edit-profile-country">País</label>
+              <select id="edit-profile-country" class="native-select">
+                <option value="Chile">🏔️ Chile</option>
+                <option value="Argentina">☀️ Argentina</option>
+                <option value="México">🌵 México</option>
+                <option value="Colombia">☕ Colombia</option>
+                <option value="Perú">🏛️ Perú</option>
+                <option value="España">🌞 España</option>
+                <option value="Estados Unidos">🦅 Estados Unidos</option>
+                <option value="Brasil">🌴 Brasil</option>
+                <option value="Uruguay">🌊 Uruguay</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="profile-photo-input">Foto de perfil (imagen JPG/PNG/WEBP)</label>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <input id="profile-photo-input" type="file" accept="image/*" style="flex:1">
+              <button id="remove-photo-btn" type="button" class="btn btn--ghost btn--compact">Quitar foto</button>
+            </div>
+          </div>
+
+          <h3 class="section-subtitle" style="margin-top:8px">🔐 Cambiar contraseña</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="current-password-input">Contraseña actual</label>
+              <input id="current-password-input" type="password" maxlength="32" placeholder="Contraseña actual">
+            </div>
+            <div class="field">
+              <label for="new-password-input">Nueva contraseña</label>
+              <input id="new-password-input" type="password" maxlength="32" placeholder="Nueva contraseña (mín. 3)">
+            </div>
+          </div>
+
+          <p id="profile-feedback" class="field__hint" style="color:var(--accent);font-weight:700" hidden></p>
+          <p id="profile-error" class="field__error" hidden></p>
+
+          <div class="results__actions" style="margin-top:12px">
+            <button type="submit" class="btn btn--primary">💾 Guardar cambios</button>
+            <button id="logout-btn" type="button" class="btn btn--ghost">Cerrar sesión</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2 · TIENDA DE RECOMPENSAS POR SECCIONES Y PRECIOS -->
+  <div id="modal-shop" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
+      <div class="modal-card__head">
+        <div>
+          <h2 id="shop-modal-title">🪙 Tienda de Recompensas</h2>
+          <p class="field__hint">Explora por categoría y canjea monedas según el nivel de recompensa.</p>
+        </div>
+        <div class="shop-wallet-badge">
+          <span>🪙</span>
+          <strong id="shop-coins-balance">0</strong>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="modal-shop" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="shop-categories" role="tablist" aria-label="Categorías de la tienda">
+        <button type="button" class="shop-cat-btn is-active" data-shop-cat="todas">🌐 Todo</button>
+        <button type="button" class="shop-cat-btn" data-shop-cat="skin">🎨 Ambientes</button>
+        <button type="button" class="shop-cat-btn" data-shop-cat="avatar">🎭 Avatares</button>
+        <button type="button" class="shop-cat-btn" data-shop-cat="frame">✨ Marcos</button>
+        <button type="button" class="shop-cat-btn" data-shop-cat="boost">⚡ Packs XP</button>
+      </div>
+
+      <div id="shop-items-grid" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3 · RANKINGS -->
+  <div id="modal-rankings" class="modal-backdrop" hidden>
+    <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="global-rank-title">
+      <div class="modal-card__head">
+        <div>
+          <h2 id="global-rank-title">🏆 Clasificación</h2>
+          <p id="rank-country-subtitle" class="field__hint">🏔️ Chile</p>
+        </div>
+        <div class="rank-tabs">
+          <button type="button" class="rank-tab is-active" data-modal-scope="national">Nacional</button>
+          <button type="button" class="rank-tab" data-modal-scope="world">Mundial</button>
+        </div>
+        <button type="button" class="icon-close" data-close-modal="modal-rankings" aria-label="Cerrar">✕</button>
+      </div>
+
+      <ol id="modal-ranking-list" class="ranking-list"></ol>
+    </div>
+  </div>
+</body>
+</html>
