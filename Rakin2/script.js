@@ -709,21 +709,27 @@ const estado = {
 };
 
 function obtenerClaveRetoActual() {
-  return `${estado.seccionSeleccionada}|${estado.dificultadSeleccionada}`;
+  return `${estado.seccionSeleccionada}|${estado.dificultadSeleccionada}|${estado.edadSeleccionada}`;
 }
 
 function seleccionarSetAleatorioDe5() {
   let pool = BANCO_PREGUNTAS.filter((p) => {
     const okSec = estado.seccionSeleccionada === "todas" || p.seccion === estado.seccionSeleccionada;
     const okDif = estado.dificultadSeleccionada === "todas" || p.dificultad === estado.dificultadSeleccionada;
-    return okSec && okDif;
+    const okEdad = estado.edadSeleccionada === "todas" || p.edad === estado.edadSeleccionada;
+    return okSec && okDif && okEdad;
   });
 
-  if (estado.edadSeleccionada !== "todas") {
-    const porEdad = pool.filter((p) => p.edad === estado.edadSeleccionada);
-    if (porEdad.length >= PREGUNTAS_POR_RETO) {
-      pool = porEdad;
-    }
+  if (pool.length === 0 && estado.dificultadSeleccionada !== "todas") {
+    pool = BANCO_PREGUNTAS.filter((p) => {
+      const okSec = estado.seccionSeleccionada === "todas" || p.seccion === estado.seccionSeleccionada;
+      const okEdad = estado.edadSeleccionada === "todas" || p.edad === estado.edadSeleccionada;
+      return okSec && okEdad;
+    });
+  }
+
+  if (pool.length === 0 && estado.edadSeleccionada !== "todas") {
+    pool = BANCO_PREGUNTAS.filter((p) => p.edad === estado.edadSeleccionada);
   }
 
   if (pool.length === 0) {
@@ -740,7 +746,8 @@ function seleccionarSetAleatorioDe5() {
   const elegidas = candidatos.slice(0, Math.min(PREGUNTAS_POR_RETO, candidatos.length));
 
   const acumulados = [...new Set([...recientes, ...elegidas.map((p) => p.id)])];
-  estado.ultimosPorClave[claveRotacion] = acumulados.length >= pool.length ? elegidas.map((p) => p.id) : acumulados;
+  estado.ultimosPorClave[claveRotacion] =
+    acumulados.length >= pool.length ? elegidas.map((p) => p.id) : acumulados;
 
   return elegidas.map((preg) => prepararPreguntaAleatoria(preg));
 }
@@ -892,8 +899,18 @@ function renderizarPanelSeccionesYEdades() {
   grid.replaceChildren();
 
   Object.entries(ETIQUETAS_SECCION).forEach(([clave, nombre]) => {
-    const totalEnSeccion = BANCO_PREGUNTAS.filter((p) => p.seccion === clave).length;
-    const agesDisponibles = [...new Set(BANCO_PREGUNTAS.filter((p) => p.seccion === clave).map((p) => ETIQUETAS_EDAD[p.edad]))];
+    const preguntasSeccion = BANCO_PREGUNTAS.filter((p) => p.seccion === clave);
+    const preguntasFiltradas =
+      estado.edadSeleccionada === "todas"
+        ? preguntasSeccion
+        : preguntasSeccion.filter((p) => p.edad === estado.edadSeleccionada);
+
+    if (estado.edadSeleccionada !== "todas" && preguntasFiltradas.length === 0) {
+      return;
+    }
+
+    const agesDisponibles = [...new Set(preguntasSeccion.map((p) => ETIQUETAS_EDAD[p.edad]))];
+    const totalMostrar = preguntasFiltradas.length;
 
     const tile = document.createElement("article");
     tile.className = "section-tile";
@@ -901,10 +918,14 @@ function renderizarPanelSeccionesYEdades() {
       <div>
         <h3 class="daily-card__title">${nombre}</h3>
         <p class="field__hint">Edades: ${agesDisponibles.join(" · ")}</p>
-        <span class="daily-card__reward">5 por dificultad (${totalEnSeccion} en sección · retos de 5)</span>
+        <span class="daily-card__reward">${
+          estado.edadSeleccionada === "todas"
+            ? `5 por dificultad (${totalMostrar} en sección · retos de 5)`
+            : `${ETIQUETAS_EDAD[estado.edadSeleccionada]} · ${totalMostrar} disponibles`
+        }</span>
       </div>
       <button type="button" class="btn btn--primary btn--compact">
-        Practicar sección (5) →
+        Practicar (${Math.min(PREGUNTAS_POR_RETO, totalMostrar)}) →
       </button>
     `;
 
@@ -916,6 +937,13 @@ function renderizarPanelSeccionesYEdades() {
 
     grid.append(tile);
   });
+
+  if (grid.children.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "field__hint";
+    empty.textContent = "No hay secciones disponibles para este filtro de edad.";
+    grid.append(empty);
+  }
 }
 
 function renderizarMisionesYRetoSemanal() {
