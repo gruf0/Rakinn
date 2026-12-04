@@ -770,9 +770,13 @@ const pantallas = {
 };
 
 function mostrarPantalla(nombre) {
-  Object.entries(pantallas).forEach(([k, el]) => {
-    if (el) el.hidden = k !== nombre;
+  document.querySelectorAll(".screen").forEach((sec) => {
+    sec.hidden = true;
   });
+  if (pantallas[nombre]) {
+    pantallas[nombre].hidden = false;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 }
 
 function aplicarTema(tema) {
@@ -929,7 +933,8 @@ function renderizarPanelSeccionesYEdades() {
       </button>
     `;
 
-    tile.querySelector("button").addEventListener("click", () => {
+    tile.querySelector("button").addEventListener("click", (e) => {
+      e.preventDefault();
       estado.seccionSeleccionada = clave;
       actualizarCustomSelect("section", clave);
       iniciarQuiz();
@@ -1290,6 +1295,138 @@ function abrirModalAuth() {
   $("#modal-auth").hidden = false;
 }
 
+function poblarSelectorProblemas() {
+  const menu = $("#problem-menu");
+  const total = estado.preguntasActivas.length;
+  menu.replaceChildren();
+
+  estado.preguntasActivas.forEach((preg, idx) => {
+    const li = document.createElement("li");
+    li.setAttribute("role", "option");
+    li.dataset.value = String(idx);
+    li.textContent = `Problema ${idx + 1}/${total} · ${ETIQUETAS_SECCION[preg.seccion]}`;
+    li.setAttribute("aria-selected", String(idx === estado.indiceActual));
+    menu.append(li);
+  });
+
+  actualizarCustomSelect("problem", estado.indiceActual);
+  $("#prev-problem-btn").disabled = estado.indiceActual <= 0;
+  $("#jump-next-problem-btn").disabled = estado.indiceActual >= total - 1;
+}
+
+function irAProblema(nuevoIndice) {
+  if (nuevoIndice < 0 || nuevoIndice >= estado.preguntasActivas.length) return;
+  estado.indiceActual = nuevoIndice;
+  renderizarPregunta();
+}
+
+function responder(indiceSeleccionado) {
+  if (estado.respondida) return;
+  estado.respondida = true;
+
+  const preg = estado.preguntasActivas[estado.indiceActual];
+  const esCorrecta = indiceSeleccionado === preg.indiceCorrecto;
+  const xp = esCorrecta ? (PESOS_XP[preg.dificultad] || 20) : 0;
+  const monedas = esCorrecta ? (PESOS_MONEDAS[preg.dificultad] || 10) : 0;
+
+  estado.vectorRespuestas.push({ esCorrecta, xp, monedas });
+
+  if (esCorrecta) {
+    estado.racha += 1;
+    estado.mejorRacha = Math.max(estado.mejorRacha, estado.racha);
+    estado.xpReto += xp;
+    estado.monedasReto += monedas;
+  } else {
+    estado.racha = 0;
+  }
+
+  document.querySelectorAll("#options-container .option").forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx === preg.indiceCorrecto) btn.classList.add("is-correct");
+    else if (idx === indiceSeleccionado) btn.classList.add("is-wrong");
+    else btn.classList.add("is-dimmed");
+  });
+
+  const fb = $("#feedback");
+  fb.hidden = false;
+  fb.className = `feedback ${esCorrecta ? "feedback--correct" : "feedback--wrong"}`;
+  $("#feedback-text").textContent = esCorrecta
+    ? `✅ ¡Correcto! +${xp} XP y +${monedas} 🪙. ${preg.explicacion}`
+    : `❌ Incorrecto. La respuesta correcta es "${preg.opciones[preg.indiceCorrecto]}". ${preg.explicacion}`;
+
+  $("#score-value").textContent = String(estado.xpReto);
+  $("#session-coins-value").textContent = String(estado.monedasReto);
+  $("#streak-value").textContent = String(estado.racha);
+
+  const esUltima = estado.indiceActual === estado.preguntasActivas.length - 1;
+  $("#next-label").textContent = esUltima ? "Ver resultados" : "Siguiente pregunta";
+  $("#keyboard-hint").hidden = true;
+  $("#next-btn").hidden = false;
+  $("#next-btn").focus();
+}
+
+function renderizarPregunta() {
+  const total = estado.preguntasActivas.length;
+  const preg = estado.preguntasActivas[estado.indiceActual];
+  const difMeta = ETIQUETAS_DIFICULTAD[preg.dificultad] || ETIQUETAS_DIFICULTAD.facil;
+  const num = estado.indiceActual + 1;
+
+  estado.respondida = false;
+
+  $("#question-counter").textContent = `Pregunta ${num} de ${total}`;
+  $("#section-badge").textContent = ETIQUETAS_SECCION[preg.seccion];
+  $("#age-badge").textContent = ETIQUETAS_EDAD[preg.edad] || "Todas las edades";
+  const diffBadge = $("#difficulty-badge");
+  diffBadge.textContent = `${difMeta.texto} · ${PESOS_XP[preg.dificultad] || 20} XP`;
+  diffBadge.className = `badge ${difMeta.clase}`;
+  $("#quiz-progress-fill").style.width = `${(num / total) * 100}%`;
+
+  $("#question-title").textContent = preg.enunciado;
+  $("#study-hint-text").textContent = preg.pista || "Analiza los datos del enunciado paso a paso.";
+  $("#study-hint-box").hidden = true;
+
+  const container = $("#options-container");
+  container.replaceChildren();
+
+  preg.opciones.forEach((opcion, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "option";
+    btn.innerHTML = `<span class="option__key">${idx + 1}</span><span class="option__text">${opcion}</span>`;
+    btn.addEventListener("click", () => responder(idx));
+    container.append(btn);
+  });
+
+  $("#feedback").hidden = true;
+  $("#keyboard-hint").hidden = false;
+  $("#next-btn").hidden = true;
+
+  poblarSelectorProblemas();
+}
+
+function iniciarQuiz() {
+  const perfil = obtenerUsuarioActivo();
+  const claveReto = obtenerClaveRetoActual();
+  perfil.intentosPorReto[claveReto] = (perfil.intentosPorReto[claveReto] || 0) + 1;
+  guardarUsuarioActivo(perfil);
+
+  estado.preguntasActivas = seleccionarSetAleatorioDe5();
+  estado.indiceActual = 0;
+  estado.vectorRespuestas = [];
+  estado.xpReto = 0;
+  estado.monedasReto = 0;
+  estado.racha = 0;
+  estado.mejorRacha = 0;
+  estado.respondida = false;
+
+  if ($("#score-value")) $("#score-value").textContent = "0";
+  if ($("#session-coins-value")) $("#session-coins-value").textContent = "0";
+  if ($("#streak-value")) $("#streak-value").textContent = "0";
+
+  mostrarPantalla("quiz");
+  renderizarPregunta();
+}
+
 function inicializarEventos() {
   $("#next-tip-btn").addEventListener("click", () => {
     indiceConsejo = (indiceConsejo + 1) % CONSEJOS_APRENDIZAJE.length;
@@ -1435,142 +1572,10 @@ function inicializarEventos() {
     iniciarQuiz();
   });
 
-  function poblarSelectorProblemas() {
-    const menu = $("#problem-menu");
-    const total = estado.preguntasActivas.length;
-    menu.replaceChildren();
-
-    estado.preguntasActivas.forEach((preg, idx) => {
-      const li = document.createElement("li");
-      li.setAttribute("role", "option");
-      li.dataset.value = String(idx);
-      li.textContent = `Problema ${idx + 1}/${total} · ${ETIQUETAS_SECCION[preg.seccion]}`;
-      li.setAttribute("aria-selected", String(idx === estado.indiceActual));
-      menu.append(li);
-    });
-
-    actualizarCustomSelect("problem", estado.indiceActual);
-    $("#prev-problem-btn").disabled = estado.indiceActual <= 0;
-    $("#jump-next-problem-btn").disabled = estado.indiceActual >= total - 1;
-  }
-
-  function irAProblema(nuevoIndice) {
-    if (nuevoIndice < 0 || nuevoIndice >= estado.preguntasActivas.length) return;
-    estado.indiceActual = nuevoIndice;
-    renderizarPregunta();
-  }
-
   $("#hint-toggle-btn").addEventListener("click", () => {
     const box = $("#study-hint-box");
     box.hidden = !box.hidden;
   });
-
-  function renderizarPregunta() {
-    const total = estado.preguntasActivas.length;
-    const preg = estado.preguntasActivas[estado.indiceActual];
-    const difMeta = ETIQUETAS_DIFICULTAD[preg.dificultad] || ETIQUETAS_DIFICULTAD.facil;
-    const num = estado.indiceActual + 1;
-
-    estado.respondida = false;
-
-    $("#question-counter").textContent = `Pregunta ${num} de ${total}`;
-    $("#section-badge").textContent = ETIQUETAS_SECCION[preg.seccion];
-    $("#age-badge").textContent = ETIQUETAS_EDAD[preg.edad] || "Todas las edades";
-    const diffBadge = $("#difficulty-badge");
-    diffBadge.textContent = `${difMeta.texto} · ${PESOS_XP[preg.dificultad] || 20} XP`;
-    diffBadge.className = `badge ${difMeta.clase}`;
-    $("#quiz-progress-fill").style.width = `${(num / total) * 100}%`;
-
-    $("#question-title").textContent = preg.enunciado;
-    $("#study-hint-text").textContent = preg.pista || "Analiza los datos del enunciado paso a paso.";
-    $("#study-hint-box").hidden = true;
-
-    const container = $("#options-container");
-    container.replaceChildren();
-
-    preg.opciones.forEach((opcion, idx) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "option";
-      btn.innerHTML = `<span class="option__key">${idx + 1}</span><span class="option__text">${opcion}</span>`;
-      btn.addEventListener("click", () => responder(idx));
-      container.append(btn);
-    });
-
-    $("#feedback").hidden = true;
-    $("#keyboard-hint").hidden = false;
-    $("#next-btn").hidden = true;
-
-    poblarSelectorProblemas();
-  }
-
-  function responder(indiceSeleccionado) {
-    if (estado.respondida) return;
-    estado.respondida = true;
-
-    const preg = estado.preguntasActivas[estado.indiceActual];
-    const esCorrecta = indiceSeleccionado === preg.indiceCorrecto;
-    const xp = esCorrecta ? (PESOS_XP[preg.dificultad] || 20) : 0;
-    const monedas = esCorrecta ? (PESOS_MONEDAS[preg.dificultad] || 10) : 0;
-
-    estado.vectorRespuestas.push({ esCorrecta, xp, monedas });
-
-    if (esCorrecta) {
-      estado.racha += 1;
-      estado.mejorRacha = Math.max(estado.mejorRacha, estado.racha);
-      estado.xpReto += xp;
-      estado.monedasReto += monedas;
-    } else {
-      estado.racha = 0;
-    }
-
-    document.querySelectorAll("#options-container .option").forEach((btn, idx) => {
-      btn.disabled = true;
-      if (idx === preg.indiceCorrecto) btn.classList.add("is-correct");
-      else if (idx === indiceSeleccionado) btn.classList.add("is-wrong");
-      else btn.classList.add("is-dimmed");
-    });
-
-    const fb = $("#feedback");
-    fb.hidden = false;
-    fb.className = `feedback ${esCorrecta ? "feedback--correct" : "feedback--wrong"}`;
-    $("#feedback-text").textContent = esCorrecta
-      ? `✅ ¡Correcto! +${xp} XP y +${monedas} 🪙. ${preg.explicacion}`
-      : `❌ Incorrecto. La respuesta correcta es "${preg.opciones[preg.indiceCorrecto]}". ${preg.explicacion}`;
-
-    $("#score-value").textContent = String(estado.xpReto);
-    $("#session-coins-value").textContent = String(estado.monedasReto);
-    $("#streak-value").textContent = String(estado.racha);
-
-    const esUltima = estado.indiceActual === estado.preguntasActivas.length - 1;
-    $("#next-label").textContent = esUltima ? "Ver resultados" : "Siguiente pregunta";
-    $("#keyboard-hint").hidden = true;
-    $("#next-btn").hidden = false;
-    $("#next-btn").focus();
-  }
-
-  function iniciarQuiz() {
-    const perfil = obtenerUsuarioActivo();
-    const claveReto = obtenerClaveRetoActual();
-    perfil.intentosPorReto[claveReto] = (perfil.intentosPorReto[claveReto] || 0) + 1;
-    guardarUsuarioActivo(perfil);
-
-    estado.preguntasActivas = seleccionarSetAleatorioDe5();
-    estado.indiceActual = 0;
-    estado.vectorRespuestas = [];
-    estado.xpReto = 0;
-    estado.monedasReto = 0;
-    estado.racha = 0;
-    estado.mejorRacha = 0;
-    estado.respondida = false;
-
-    $("#score-value").textContent = "0";
-    $("#session-coins-value").textContent = "0";
-    $("#streak-value").textContent = "0";
-
-    renderizarPregunta();
-    mostrarPantalla("quiz");
-  }
 
   $("#next-btn").addEventListener("click", () => {
     if (!estado.respondida) return;
