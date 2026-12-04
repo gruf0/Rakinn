@@ -47,6 +47,13 @@ function obtenerBandera(pais) {
   return BANDERAS_PAIS[canon] || "🌎";
 }
 
+function generarNombreInvitadoAleatorio() {
+  const sufijos = ["Nova", "Rex", "Pixel", "Orbit", "Vortex", "Koda", "Echo", "Zeta"];
+  const palabra = sufijos[Math.floor(Math.random() * sufijos.length)];
+  const numero = Math.floor(1000 + Math.random() * 9000);
+  return `GuestUser_${palabra}${numero}`;
+}
+
 function mezclarArray(items) {
   const copia = [...items];
   for (let i = copia.length - 1; i > 0; i -= 1) {
@@ -556,6 +563,9 @@ function normalizarPerfil(perfil) {
   if (typeof perfil.photoDataUrl !== "string") {
     perfil.photoDataUrl = "";
   }
+  if (!perfil.username || !String(perfil.username).trim()) {
+    perfil.username = generarNombreInvitadoAleatorio();
+  }
   return perfil;
 }
 
@@ -604,7 +614,7 @@ function asegurarCuentaPrivadaVIP() {
 
 function crearPerfilBase(username, country = "Chile") {
   return {
-    username,
+    username: username || generarNombreInvitadoAleatorio(),
     country: normalizarPais(country),
     isPrivateVip: false,
     xp: 0,
@@ -630,9 +640,11 @@ function obtenerUsuarioActivo() {
   }
   const guest = leerJSONSeguro(STORAGE_GUEST_PROFILE, null);
   if (guest) {
-    return normalizarPerfil(guest);
+    const normGuest = normalizarPerfil(guest);
+    localStorage.setItem(STORAGE_GUEST_PROFILE, JSON.stringify(normGuest));
+    return normGuest;
   }
-  const nuevoGuest = crearPerfilBase("", "Chile");
+  const nuevoGuest = crearPerfilBase(generarNombreInvitadoAleatorio(), "Chile");
   localStorage.setItem(STORAGE_GUEST_PROFILE, JSON.stringify(nuevoGuest));
   return nuevoGuest;
 }
@@ -656,7 +668,7 @@ function guardarUsuarioActivo(perfil) {
 function renderAvatarEnElemento(el, perfil) {
   if (!el) return;
   if (perfil.photoDataUrl) {
-    el.innerHTML = `<img src="${perfil.photoDataUrl}" alt="Foto de perfil de ${perfil.username || "jugador"}">`;
+    el.innerHTML = `<img src="${perfil.photoDataUrl}" alt="Foto de perfil de ${perfil.username}">`;
   } else {
     el.textContent = perfil.equippedAvatar || "🎓";
   }
@@ -809,7 +821,8 @@ function actualizarHUD() {
   const perfil = obtenerUsuarioActivo();
   const { nivel, actualEnNivel, necesarioSiguiente, porcentaje, ligaIdx, esMax } = calcularProgresoNivel(perfil.xp);
   const currentUsername = localStorage.getItem(STORAGE_CURRENT_USER);
-  const displayName = currentUsername ? perfil.username : "Invitado";
+  const hayCuenta = Boolean(currentUsername);
+  const displayName = perfil.username;
   const flag = obtenerBandera(perfil.country);
 
   $("#hud-league-badge").textContent = LIGAS[ligaIdx];
@@ -824,8 +837,21 @@ function actualizarHUD() {
   $("#drawer-user-crown").textContent = perfil.equippedAvatar === "👑" || currentUsername === "MartinBueno" ? "👑" : "🎮";
   $("#drawer-user-region").textContent = `${flag} ${perfil.country}`;
 
-  $("#guest-name-wrapper").hidden = Boolean(currentUsername);
-  $("#welcome-auth-cta").hidden = Boolean(currentUsername);
+  const guestWrapper = $("#guest-name-wrapper");
+  const guestInput = $("#student-name");
+  const guestLabel = guestInput ? document.querySelector(`label[for="${guestInput.id}"]`) : null;
+
+  if (guestWrapper) guestWrapper.hidden = hayCuenta;
+  if (guestInput) {
+    guestInput.hidden = hayCuenta;
+    guestInput.required = false;
+    if (!hayCuenta && !guestInput.value) {
+      guestInput.placeholder = perfil.username;
+    }
+  }
+  if (guestLabel) guestLabel.hidden = hayCuenta;
+
+  $("#welcome-auth-cta").hidden = hayCuenta;
 
   aplicarVisualesPerfil(perfil);
   actualizarBadgeDiario();
@@ -1135,7 +1161,7 @@ function finalizarQuiz(sumarRecompensas = true) {
   const precision = Math.round((aciertos / total) * 100);
   const { nivel, actualEnNivel, necesarioSiguiente, porcentaje, ligaIdx, esMax } = calcularProgresoNivel(perfil.xp);
 
-  $("#result-name").textContent = perfil.username || "Invitado";
+  $("#result-name").textContent = perfil.username;
   $("#result-message").textContent =
     precision >= 80
       ? `👑 Excelente dominio en ${intentosUsados} ${intentosUsados === 1 ? "intento" : "intentos"}. Estás subiendo rápido hacia el Nivel 75.`
@@ -1398,6 +1424,7 @@ function renderizarPregunta() {
   });
 
   $("#feedback").hidden = true;
+  $("#keyboard-hint").textContent = "Tip: presiona las teclas del 1 al 5 para responder.";
   $("#keyboard-hint").hidden = false;
   $("#next-btn").hidden = true;
 
@@ -1554,21 +1581,23 @@ function inicializarEventos() {
     const currentUsername = localStorage.getItem(STORAGE_CURRENT_USER);
     const nameInput = $("#student-name");
     const nameError = $("#name-error");
-    const nombreJugador = currentUsername ? perfil.username : nameInput.value.trim();
 
-    if (!currentUsername && nombreJugador.length < 2) {
-      nameError.textContent = "Escribe un nombre de al menos 2 caracteres.";
-      nameError.hidden = false;
-      nameInput.focus();
+    if (currentUsername) {
+      if (nameError) nameError.hidden = true;
+      iniciarQuiz();
       return;
     }
 
-    nameError.hidden = true;
-    if (!currentUsername) {
-      perfil.username = nombreJugador;
-      guardarUsuarioActivo(perfil);
+    const escrito = nameInput ? nameInput.value.trim() : "";
+    if (!perfil.username || !perfil.username.trim()) {
+      perfil.username = escrito.length >= 2 ? escrito : generarNombreInvitadoAleatorio();
+    } else if (escrito.length >= 2) {
+      perfil.username = escrito;
     }
 
+    if (nameError) nameError.hidden = true;
+    guardarUsuarioActivo(perfil);
+    actualizarHUD();
     iniciarQuiz();
   });
 
@@ -1744,6 +1773,7 @@ function inicializarEventos() {
 
   $("#logout-btn").addEventListener("click", () => {
     localStorage.removeItem(STORAGE_CURRENT_USER);
+    localStorage.removeItem(STORAGE_GUEST_PROFILE);
     $("#modal-auth").hidden = true;
     actualizarHUD();
   });
